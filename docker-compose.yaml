@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   quay:
@@ -8,6 +7,9 @@ services:
       - local-quay
     ports:
       - 8080:8080 
+    environment:
+      - DEBUGLOG=true
+      - USERS_DEBUG=1
     volumes:
       - ./config/config.yaml:/conf/stack/config.yaml:Z
     depends_on:

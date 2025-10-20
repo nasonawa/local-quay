@@ -22,3 +22,18 @@ USER_EVENTS_REDIS:
     password: pass1234
     port: 6379
 
+LDAP_ALLOW_INSECURE_FALLBACK: true
+AUTHENTICATION_TYPE: LDAP
+LDAP_ADMIN_DN: cn=admin,dc=example,dc=org
+LDAP_ADMIN_PASSWD: admin
+LDAP_BASE_DN: 
+    - dc=example
+    - dc=org
+LDAP_UID_ATTR: cn
+LDAP_EMAIL_ATTR: mail
+LDAP_USER_RDN: 
+    - ou=users
+LDAP_URI: ldap://openldap-server:389
+LDAP_SUPERUSER_FILTER: (memberOf=cn=superadmins,ou=groups,dc=example,dc=org)
+LDAP_GLOBAL_READONLY_SUPERUSER_FILTER: (memberOf=cn=security,ou=groups,dc=example,dc=org)
+LDAP_USER_FILTER: "(objectClass=inetOrgPerson)"

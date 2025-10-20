@@ -1,0 +1,67 @@
+dn: ou=users,dc=example,dc=org
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=example,dc=org
+objectClass: organizationalUnit
+ou: groups
+
+dn: cn=user1,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user1
+sn: User1
+userPassword: password1
+mail: user1@example.org
+
+dn: cn=user2,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user2
+sn: User2
+userPassword: password2
+mail: user2@example.org
+
+dn: cn=user3,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user3
+sn: User3
+userPassword: password3
+mail: user3@example.org
+
+dn: cn=user4,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user4
+sn: User4
+userPassword: password4
+mail: user4@example.org
+
+dn: cn=user5,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user5
+sn: User5
+userPassword: password5
+mail: user5@example.org
+
+dn: cn=user6,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: user6
+sn: User6
+userPassword: password6
+mail: user6@example.org
+
+dn: cn=security,ou=groups,dc=example,dc=org
+objectClass: groupOfNames
+cn: security
+member: cn=user1,ou=users,dc=example,dc=org
+member: cn=user2,ou=users,dc=example,dc=org
+
+dn: cn=superadmins,ou=groups,dc=example,dc=org
+objectClass: groupOfNames
+cn: superadmins
+member: cn=user3,ou=users,dc=example,dc=org
+member: cn=user4,ou=users,dc=example,dc=org
+
+dn: cn=developers,ou=groups,dc=example,dc=org
+objectClass: groupOfNames
+cn: developers
+member: cn=user5,ou=users,dc=example,dc=org
+member: cn=user6,ou=users,dc=example,dc=org
