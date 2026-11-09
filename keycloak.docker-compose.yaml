@@ -1,0 +1,108 @@
+version: '3.8'
+
+# Quay + Keycloak (OIDC) behind a single Traefik entrypoint:
+#
+#   http://quay-server.example.com:8080        -> Quay
+#   http://quay-server.example.com:8080/keycloak -> Keycloak (realm + admin console)
+#
+# Only ONE hostname (/etc/hosts entry) is needed. Traefik owns the
+# "quay-server.example.com" network alias so the Quay container also resolves
+# it to the proxy, which keeps the OIDC issuer identical for the browser and
+# for Quay's backchannel calls.
+#
+# Designed for rootless Docker: the daemon socket (DOCKER_SOCKET, see .env)
+# is mounted read-only into Traefik for its docker provider.
+
+services:
+  traefik:
+    image: ${TRAEFIK_IMAGE}
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      # Listen on 8080 inside the container too, so the proxy is reachable on
+      # the same port from the host (published port) and from the Quay
+      # container (quay-server.example.com resolves to Traefik's network alias).
+      - "--entrypoints.web.address=:8080"
+    ports:
+      - 8080:8080
+    volumes:
+      - ${DOCKER_SOCKET:-/run/user/4211370/docker.sock}:/var/run/docker.sock:ro
+    networks:
+      local-quay:
+        aliases:
+          - quay-server.example.com
+
+  quay:
+    image: ${QUAY_IMAGE}
+    # NOTE: no `hostname: quay-server.example.com` here on purpose. The
+    # container must resolve quay-server.example.com to the Traefik alias
+    # above (not to itself), so Quay can reach Keycloak through the proxy.
+    networks:
+      - local-quay
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.quay.rule=PathPrefix(`/`)"
+      - "traefik.http.services.quay.loadbalancer.server.port=8080"
+    volumes:
+      - ./config/keycloak.config.yaml:/conf/stack/config.yaml:Z
+    depends_on:
+       quaydb:
+          condition: service_healthy
+       quaycache:
+          condition: service_healthy
+       keycloak:
+          condition: service_healthy
+       traefik:
+          condition: service_started
+
+  quaydb:
+    image: docker.io/postgres:13
+    networks:
+      - local-quay
+    environment:
+      - POSTGRES_USER=quayuser
+      - POSTGRES_PASSWORD=pass1234
+      - POSTGRES_DB=registry-database
+    volumes:
+      - ./postgresql/postgresql-quay.sh:/docker-entrypoint-initdb.d/postgresql-quay.sh:Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready"]
+
+  quaycache:
+    image: redis
+    command: redis-server --requirepass pass1234
+    networks:
+      - local-quay
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "pass1234", "ping"]
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE}
+    command: start-dev --import-realm
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+      - KC_HTTP_PORT=8081
+      - KC_HTTP_RELATIVE_PATH=/keycloak
+      - KC_HOSTNAME_STRICT=false
+      - KC_PROXY_HEADERS=xforwarded
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.keycloak.rule=PathPrefix(`/keycloak`)"
+      - "traefik.http.services.keycloak.loadbalancer.server.port=8081"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:Z
+    networks:
+      - local-quay
+    healthcheck:
+      # The keycloak image is UBI-micro based and ships no curl/wget,
+      # so probe the realm endpoint with bash's /dev/tcp instead.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /keycloak/realms/quay HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \" 200 \" <&3' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+networks:
+  local-quay:
+    driver: bridge
